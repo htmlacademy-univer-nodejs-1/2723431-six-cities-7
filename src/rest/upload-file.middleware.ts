@@ -1,10 +1,12 @@
 import {mkdir, unlink} from 'node:fs';
+import {unlink as removeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {NextFunction, Request, RequestHandler, Response} from 'express';
 import {StatusCodes} from 'http-status-codes';
 import {extension} from 'mime-types';
 import multer from 'multer';
 import {nanoid} from 'nanoid';
+import {validateAvatar} from '../user/validate-avatar.js';
 import {Logger} from '../logger/logger.interface.js';
 import {HttpError} from './http-error.js';
 import {Middleware} from './middleware.interface.js';
@@ -42,7 +44,7 @@ export class UploadFileMiddleware implements Middleware {
   }
 
   public execute(request: Request, response: Response, next: NextFunction): void {
-    this.upload(request, response, (error?: unknown) => {
+    this.upload(request, response, async (error?: unknown) => {
       if (error) {
         if (error instanceof multer.MulterError) {
           next(new HttpError(error.code === 'LIMIT_FILE_SIZE' ? StatusCodes.REQUEST_TOO_LONG : StatusCodes.BAD_REQUEST,
@@ -55,6 +57,17 @@ export class UploadFileMiddleware implements Middleware {
       const file = request.file;
       if (!file) {
         next(new HttpError(StatusCodes.BAD_REQUEST, `Передайте файл в поле ${this.field}`));
+        return;
+      }
+      try {
+        await validateAvatar(file.path, file.mimetype);
+      } catch {
+        try {
+          await removeFile(file.path);
+        } catch (removeError) {
+          this.logger.error(`Не удалось удалить файл ${file.filename}: ${String(removeError)}`);
+        }
+        next(new HttpError(StatusCodes.UNSUPPORTED_MEDIA_TYPE, 'Передайте корректное изображение JPG или PNG (до 16 мегапикселей)'));
         return;
       }
       // Если последующая проверка БД или сохранение завершатся ошибкой, удаляем файл.

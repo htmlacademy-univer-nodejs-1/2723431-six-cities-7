@@ -15,6 +15,43 @@ convict.addFormat({
   }
 });
 
+const databaseSchema = {
+  dbHost: {
+    doc: 'IP-адрес сервера базы данных',
+    format: 'ipaddress',
+    default: null,
+    env: 'DB_HOST'
+  },
+  dbPort: {
+    doc: 'Порт сервера MongoDB',
+    format: 'app-port',
+    default: null,
+    env: 'DB_PORT'
+  },
+  dbName: {
+    doc: 'Имя базы данных MongoDB',
+    format: (value: unknown): void => {
+      if (typeof value !== 'string' || value.trim().length === 0) {
+        throw new Error('DB_NAME должна быть непустым именем базы данных MongoDB');
+      }
+    },
+    default: null,
+    env: 'DB_NAME'
+  }
+};
+
+export function getDatabaseUri(config: Pick<AppConfig, 'dbHost' | 'dbPort' | 'dbName'>): string {
+  const address = config.dbHost.includes(':') ? `[${config.dbHost}]` : config.dbHost;
+  return `mongodb://${address}:${config.dbPort}/${config.dbName}`;
+}
+
+export function loadDatabaseUri(): string {
+  dotenv.config();
+  const config = convict<Pick<AppConfig, 'dbHost' | 'dbPort' | 'dbName'>>(databaseSchema);
+  config.validate({allowed: 'strict'});
+  return getDatabaseUri(config.getProperties());
+}
+
 @injectable()
 export class ConvictConfig implements Config {
   private readonly config: convict.Config<AppConfig>;
@@ -29,28 +66,7 @@ export class ConvictConfig implements Config {
         default: null,
         env: 'PORT'
       },
-      dbHost: {
-        doc: 'IP-адрес сервера базы данных',
-        format: 'ipaddress',
-        default: null,
-        env: 'DB_HOST'
-      },
-      dbPort: {
-        doc: 'Порт сервера MongoDB',
-        format: 'app-port',
-        default: null,
-        env: 'DB_PORT'
-      },
-      dbName: {
-        doc: 'Имя базы данных MongoDB',
-        format: (value: unknown): void => {
-          if (typeof value !== 'string' || value.trim().length === 0) {
-            throw new Error('DB_NAME должна быть непустым именем базы данных MongoDB');
-          }
-        },
-        default: null,
-        env: 'DB_NAME'
-      },
+      ...databaseSchema,
       uploadDirectory: {
         doc: 'Директория для загружаемых пользователями файлов',
         format: (value: unknown): void => {

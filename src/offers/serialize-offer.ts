@@ -7,7 +7,7 @@ export function serializeOffer(offer: OfferInput): string {
     offer.publicationDate.toISOString(),
     offer.city,
     offer.previewImage,
-    offer.images.join(';'),
+    JSON.stringify(offer.images),
     offer.isPremium,
     offer.isFavorite,
     offer.rating,
@@ -23,5 +23,6 @@ export function serializeOffer(offer: OfferInput): string {
     offer.author.type,
     offer.coordinates.latitude,
     offer.coordinates.longitude,
-  ].join('\t');
+  ].map((value) => String(value).replace(/\\/g, '\\\\').replace(/\t/g, '\\t')
+    .replace(/\r/g, '\\r').replace(/\n/g, '\\n')).join('\t');
 }

@@ -25,6 +25,12 @@ export class UpdateOfferBodyDto extends OfferBodyDto {
   public isPremium!: boolean;
 
   @ValidateIf((_object, value) => value !== undefined)
+  public isFavorite!: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  public rating!: number;
+
+  @ValidateIf((_object, value) => value !== undefined)
   public housingType!: HousingType;
 
   @ValidateIf((_object, value) => value !== undefined)

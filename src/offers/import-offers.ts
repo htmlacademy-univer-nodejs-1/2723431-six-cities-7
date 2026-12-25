@@ -3,6 +3,7 @@ import {access} from 'node:fs/promises';
 import {createInterface} from 'node:readline';
 import {inject, injectable} from 'inversify';
 import {DatabaseClient} from '../database/database-client.interface.js';
+import {FavoriteService} from '../favorites/favorite-service.interface.js';
 import {Logger} from '../logger/logger.interface.js';
 import {Component} from '../types/component.enum.js';
 import {UserService} from '../user/user-service.interface.js';
@@ -15,6 +16,7 @@ export class OfferImporter {
     @inject(Component.DatabaseClient) private readonly database: DatabaseClient,
     @inject(Component.UserService) private readonly users: UserService,
     @inject(Component.OfferService) private readonly offers: OfferService,
+    @inject(Component.FavoriteService) private readonly favorites: FavoriteService,
     @inject(Component.Logger) private readonly logger: Logger
   ) {}
 
@@ -35,7 +37,7 @@ export class OfferImporter {
 
         const offer = this.parseLine(line, lineNumber);
         const user = await this.users.findByEmail(offer.author.email) ?? await this.users.create(offer.author);
-        await this.offers.create({
+        const created = await this.offers.create({
           title: offer.title,
           description: offer.description,
           publicationDate: offer.publicationDate,
@@ -43,6 +45,7 @@ export class OfferImporter {
           previewImage: offer.previewImage,
           images: offer.images,
           isPremium: offer.isPremium,
+          rating: offer.rating,
           housingType: offer.housingType,
           rooms: offer.rooms,
           guests: offer.guests,
@@ -51,6 +54,9 @@ export class OfferImporter {
           author: user._id,
           coordinates: offer.coordinates
         });
+        if (offer.isFavorite) {
+          await this.favorites.add({user: user._id, offer: created._id});
+        }
         count++;
       }
       this.logger.info(`Импортировано предложений: ${count}`);

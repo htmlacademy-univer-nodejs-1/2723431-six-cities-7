@@ -67,6 +67,8 @@ Content-Type: application/json
     "https://example.com/5.jpg", "https://example.com/6.jpg"
   ],
   "isPremium": true,
+  "isFavorite": false,
+  "rating": 4.8,
   "housingType": "apartment",
   "rooms": 2,
   "guests": 3,

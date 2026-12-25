@@ -1,5 +1,5 @@
 import {Expose} from 'class-transformer';
-import {IsInt, IsString, Length, Max, Min} from 'class-validator';
+import {IsNumber, IsString, Length, Max, Min} from 'class-validator';
 
 export class CommentBodyDto {
   @Expose()
@@ -8,7 +8,7 @@ export class CommentBodyDto {
   public text!: string;
 
   @Expose()
-  @IsInt()
+  @IsNumber()
   @Min(1)
   @Max(5)
   public rating!: number;

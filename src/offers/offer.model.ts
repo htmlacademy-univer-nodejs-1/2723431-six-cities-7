@@ -21,7 +21,7 @@ const offerSchema = new Schema<OfferEntity>({
   previewImage: {type: String, required: true},
   images: {type: [String], required: true},
   isPremium: {type: Boolean, required: true},
-  rating: {type: Number, default: 0},
+  rating: {type: Number, required: true, min: 1, max: 5},
   ratingSum: {type: Number, default: 0},
   housingType: {type: String, required: true},
   rooms: {type: Number, required: true},

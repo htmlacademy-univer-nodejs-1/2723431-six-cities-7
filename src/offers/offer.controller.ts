@@ -75,19 +75,27 @@ export class OfferController extends Controller {
   }
 
   public async create(request: Request<Record<string, string>, unknown, OfferBodyDto>, response: Response): Promise<void> {
-    const dto = request.body;
+    const {isFavorite, ...dto} = request.body;
     const user = requireUser(response);
     const offer = await this.offers.create({...dto, author: user._id});
-    this.created(response, toOfferRdo(offer, user), `/api/v1/offers/${offer.id}`);
+    if (isFavorite) {
+      await this.favorites.add({user: user._id, offer: offer._id});
+    }
+    this.created(response, toOfferRdo(offer, user, isFavorite), `/api/v1/offers/${offer.id}`);
   }
 
   public async update(request: Request<Record<string, string>, unknown, Partial<UpdateOfferBodyDto>>, response: Response): Promise<void> {
     const id = offerId(request);
     const user = requireUser(response);
-    const dto = request.body;
+    const {isFavorite, ...dto} = request.body;
     const offer = await this.offers.updateById(id, user.id, dto);
     if (!offer) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
+    }
+    if (isFavorite === true) {
+      await this.favorites.add({user: user._id, offer: offer._id});
+    } else if (isFavorite === false) {
+      await this.favorites.remove(user.id, id);
     }
     this.ok(response, toOfferRdo(offer, user, await this.favorites.exists(user.id, id)));
   }

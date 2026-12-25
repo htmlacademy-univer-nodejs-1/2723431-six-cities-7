@@ -1,3 +1,5 @@
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {Request, Response} from 'express';
 import {StatusCodes} from 'http-status-codes';
 import {inject, injectable} from 'inversify';
@@ -15,13 +17,14 @@ import {Component} from '../types/component.enum.js';
 import {RegisterUserDto} from './dto/register-user.dto.js';
 import {toUserRdo} from './rdo/user.rdo.js';
 import {UserService} from './user-service.interface.js';
+import {validateAvatar} from './validate-avatar.js';
 
 @injectable()
 export class UserController extends Controller {
   constructor(
     @inject(Component.Logger) logger: Logger,
     @inject(Component.UserService) private readonly users: UserService,
-    @inject(Component.Config) config: Config
+    @inject(Component.Config) private readonly config: Config
   ) {
     super(logger, users);
     this.addRoute({path: '/', method: HttpMethod.Post, handler: this.create,
@@ -44,6 +47,19 @@ export class UserController extends Controller {
 
   public async create(request: Request<Record<string, string>, unknown, RegisterUserDto>, response: Response): Promise<void> {
     const dto = request.body;
+    if (dto.avatar !== undefined) {
+      const match = /^\/(images|uploads)\/([\w.-]+\.([jJ][pP][gG]|[pP][nN][gG]))(?:[?#].*)?$/.exec(dto.avatar);
+      if (!match) {
+        throw new HttpError(StatusCodes.UNPROCESSABLE_ENTITY, 'Укажите существующий локальный JPG или PNG из /images или /uploads');
+      }
+      const directory = match[1] === 'images'
+        ? fileURLToPath(new URL('../../markup/img/', import.meta.url)) : this.config.get('uploadDirectory');
+      try {
+        await validateAvatar(resolve(directory, match[2]));
+      } catch {
+        throw new HttpError(StatusCodes.UNPROCESSABLE_ENTITY, 'Аватар должен быть существующим изображением JPG или PNG');
+      }
+    }
     if (await this.users.findByEmail(dto.email)) {
       throw new HttpError(StatusCodes.CONFLICT, 'Пользователь с таким email уже существует');
     }

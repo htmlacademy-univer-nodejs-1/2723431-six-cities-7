@@ -20,7 +20,7 @@ export class RegisterUserDto {
   @Expose()
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  @Matches(/\.(jpg|png)$/i)
+  @Matches(/^[^?#]+\.(jpg|png)(?:[?#].*)?$/i)
   public avatar?: string;
 
   @Expose()

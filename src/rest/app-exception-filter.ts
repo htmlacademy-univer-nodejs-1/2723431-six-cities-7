@@ -30,6 +30,9 @@ export class AppExceptionFilter implements ExceptionFilter {
   }
 
   private normalize(error: unknown): unknown {
+    if (error instanceof URIError && 'status' in error && error.status === StatusCodes.BAD_REQUEST) {
+      return new HttpError(StatusCodes.BAD_REQUEST, 'Некорректное кодирование URL');
+    }
     // express.json() передаёт типизированные ошибки парсера с HTTP-статусом.
     if (error instanceof Error && 'type' in error && 'status' in error &&
       typeof error.type === 'string' && typeof error.status === 'number' &&

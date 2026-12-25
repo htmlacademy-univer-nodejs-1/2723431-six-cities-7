@@ -37,7 +37,7 @@ export class MongooseFavoriteService implements FavoriteService {
     if (!await this.offers.exists({_id: dto.offer})) {
       throw new HttpError(StatusCodes.NOT_FOUND, 'Предложение не найдено');
     }
-    return this.favorites.findOneAndUpdate(dto, {$setOnInsert: dto}, {upsert: true, new: true}).orFail().exec();
+    return this.favorites.findOneAndUpdate(dto, {$setOnInsert: dto}, {upsert: true, returnDocument: 'after'}).orFail().exec();
   }
 
   public async remove(userId: string, offerId: string): Promise<boolean> {

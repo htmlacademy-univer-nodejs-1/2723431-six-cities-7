@@ -6,6 +6,7 @@ import {Component} from '../types/component.enum.js';
 import {CreateUserDto} from './dto/create-user.dto.js';
 import {UserEntity} from './user.entity.js';
 import {UserDocument, UserService} from './user-service.interface.js';
+import {normalizeEmail} from './normalize-email.js';
 
 const scrypt = promisify(scryptCallback);
 
@@ -18,17 +19,17 @@ export class MongooseUserService implements UserService {
   }
 
   public async findByEmail(email: string): Promise<UserDocument | null> {
-    return this.model.findOne({email}).exec();
+    return this.model.findOne({email: normalizeEmail(email)}).exec();
   }
 
   public async updateAvatar(id: string, avatar: string): Promise<UserDocument | null> {
-    return this.model.findByIdAndUpdate(id, {$set: {avatar}}, {new: true, runValidators: true}).exec();
+    return this.model.findByIdAndUpdate(id, {$set: {avatar}}, {returnDocument: 'after', runValidators: true}).exec();
   }
 
   public async create(user: CreateUserDto): Promise<UserDocument> {
     const salt = randomBytes(16).toString('hex');
     const hash = (await scrypt(user.password, salt, 64) as Buffer).toString('hex');
-    return this.model.create({...user, password: `${salt}:${hash}`});
+    return this.model.create({...user, email: normalizeEmail(user.email), password: `${salt}:${hash}`});
   }
 
   public async verifyCredentials(email: string, password: string): Promise<UserDocument | null> {

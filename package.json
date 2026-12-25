@@ -12,15 +12,15 @@
     "start": "npm run build && node ./dist/main.js",
     "build": "npm run clean && npm run compile",
     "lint": "eslint src/ --ext .ts",
-    "test": "npm run compile --silent && node --test tests/config.integration.mjs tests/cli.integration.mjs tests/http.integration.mjs",
-    "test:services": "npm run compile --silent && node --test tests/services.integration.mjs",
+    "test:services": "npm run compile --silent && node --test tests/services.integration.mjs tests/api.integration.mjs",
     "test:http": "npm run compile --silent && node --test tests/http.integration.mjs",
     "compile": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
     "cli": "npm run compile --silent && node ./dist/cli-main.js",
     "start:pretty": "npm run build && node ./dist/main.js | pino-pretty",
     "mock:server": "json-server --watch mocks/mock-server-data.json --host 127.0.0.1 --port 3000",
-    "ts": "ts-node"
+    "ts": "ts-node",
+    "test": "npm run compile --silent && node --test tests/config.integration.mjs tests/cli.integration.mjs tests/http.integration.mjs"
   },
   "devDependencies": {
     "@types/convict": "^6.1.6",
@@ -29,19 +29,19 @@
     "@types/mime-types": "^3.0.1",
     "@types/multer": "^2.3.0",
     "@types/node": "18.16.3",
-    "@typescript-eslint/eslint-plugin": "5.46.0",
-    "@typescript-eslint/parser": "5.46.0",
-    "eslint": "8.39.0",
+    "@typescript-eslint/eslint-plugin": "8.77.0",
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "8.57.1",
     "eslint-config-htmlacademy": "9.1.1",
     "json-server": "0.17.4",
     "pino-pretty": "^11.3.0",
     "rimraf": "3.0.2",
     "ts-node": "10.9.1",
-    "typescript": "4.9.5"
+    "typescript": "5.4.5"
   },
   "type": "module",
   "engines": {
-    "node": ">=18.0.0",
+    "node": ">=24",
     "npm": ">=8"
   },
   "dependencies": {
@@ -59,10 +59,12 @@
     "inversify": "^6.2.2",
     "jose": "^5.10.0",
     "mime-types": "^3.0.2",
-    "mongoose": "^8.24.9",
+    "mongoose": "^9.13.6",
     "multer": "^2.5.0",
     "nanoid": "^5.1.16",
     "pino": "^9.14.0",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "sharp": "^0.35.6",
+    "tslib": "^2.9.1"
   }
 }

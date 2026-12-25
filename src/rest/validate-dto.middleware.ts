@@ -20,7 +20,12 @@ export class ValidateDtoMiddleware<T extends object> implements Middleware {
     if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body)) {
       throw new HttpError(StatusCodes.BAD_REQUEST, 'Тело запроса должно быть объектом');
     }
-    const dto = transformDto(this.dto, request.body);
+    let dto: T;
+    try {
+      dto = transformDto(this.dto, request.body);
+    } catch {
+      throw new HttpError(StatusCodes.UNPROCESSABLE_ENTITY, 'Некорректные типы полей запроса');
+    }
     const errors = await validate(dto, {whitelist: true,
       forbidUnknownValues: true, validationError: {target: false, value: false}});
     if (errors.length || (this.partial && Object.keys(dto).length === 0)) {

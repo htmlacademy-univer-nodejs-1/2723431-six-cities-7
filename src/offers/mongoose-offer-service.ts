@@ -30,14 +30,14 @@ export class MongooseOfferService implements OfferService {
   }
 
   public async create(dto: CreateOfferDto): Promise<OfferDocument> {
-    return this.model.create({...dto, rating: 0, ratingSum: 0, commentCount: 0});
+    return this.model.create({...dto, ratingSum: 0, commentCount: 0});
   }
 
   public async updateById(id: string, authorId: string, dto: UpdateOfferDto): Promise<OfferDocument | null> {
     if (!isValidObjectId(id) || !isValidObjectId(authorId)) {
       return null;
     }
-    return this.model.findOneAndUpdate({_id: id, author: authorId}, dto, {new: true}).exec();
+    return this.model.findOneAndUpdate({_id: id, author: authorId}, dto, {returnDocument: 'after', runValidators: true}).exec();
   }
 
   public async deleteById(id: string, authorId: string): Promise<boolean> {

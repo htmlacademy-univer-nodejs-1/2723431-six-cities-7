@@ -9,6 +9,13 @@ import {createContainer} from '../dist/container.js';
 import {parseOffer} from '../dist/offers/parse-offer.js';
 import {CommentModel} from '../dist/comments/comment.model.js';
 import {Component} from '../dist/types/component.enum.js';
+import {OfferModel} from '../dist/offers/offer.model.js';
+import {UserModel} from '../dist/user/user.model.js';
+import {FavoriteModel} from '../dist/favorites/favorite.model.js';
+import {mkdtemp, writeFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import {serializeOffer} from '../dist/offers/serialize-offer.js';
 
 test('database services calculate offer statistics and isolate favorites', async () => {
   const uri = new URL(process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017');
@@ -22,8 +29,16 @@ test('database services calculate offer statistics and isolate favorites', async
 
   await database.connect(uri.toString());
   try {
+    await Promise.all([UserModel.init(), OfferModel.init(), FavoriteModel.init(), CommentModel.init()]);
     const sample = parseOffer(readFileSync('mocks/offers.tsv', 'utf8').split('\n')[0]);
     const owner = await users.create(sample.author);
+    const mixedEmail = sample.author.email.replace('@example.com', '@EXAMPLE.COM');
+    assert.equal((await users.findByEmail(mixedEmail)).id, owner.id);
+    assert.equal((await users.verifyCredentials(mixedEmail, sample.author.password)).id, owner.id);
+    await assert.rejects(users.create({...sample.author, email: mixedEmail}), {code: 11000});
+    const distinctLocal = await users.create({...sample.author, email: 'CaseSensitive@EXAMPLE.COM'});
+    assert.equal(distinctLocal.email, 'CaseSensitive@example.com');
+    assert.equal(await users.findByEmail('casesensitive@example.com'), null);
     const other = await users.create({...sample.author, email: 'other@example.com'});
     assert.equal((await users.verifyCredentials(owner.email, sample.author.password))?._id.toString(), owner._id.toString());
     assert.equal(await users.verifyCredentials(owner.email, 'wrong-password'), null);
@@ -34,7 +49,6 @@ test('database services calculate offer statistics and isolate favorites', async
 
     const fields = {...sample};
     delete fields.author;
-    delete fields.rating;
     delete fields.isFavorite;
     const offer = await offers.create({...fields, author: owner._id});
     const laterOffer = await offers.create({
@@ -45,7 +59,7 @@ test('database services calculate offer statistics and isolate favorites', async
       author: owner._id
     });
 
-    assert.equal(offer.rating, 0);
+    assert.equal(offer.rating, sample.rating);
     assert.equal(offer.commentCount, 0);
     assert.equal((await offers.findMany(1))[0].id, laterOffer.id);
     assert.equal((await offers.findPremiumByCity(sample.city)).length, 1);
@@ -95,7 +109,8 @@ test('database services calculate offer statistics and isolate favorites', async
     assert.equal(importedOffers.length, readFileSync('mocks/offers.tsv', 'utf8').trim().split('\n').length);
     for (const importedOffer of importedOffers) {
       assert.equal(importedOffer.commentCount, 0);
-      assert.equal(importedOffer.rating, 0);
+      assert.equal(importedOffer.rating, parseOffer(readFileSync('mocks/offers.tsv', 'utf8')
+        .split('\n').find((row) => row.startsWith(`${importedOffer.title}\t`))).rating);
       assert.ok(await users.findById(importedOffer.author.toString()));
     }
 
@@ -120,5 +135,42 @@ test('database services calculate offer statistics and isolate favorites', async
   } finally {
     await mongoose.connection.dropDatabase();
     await database.disconnect();
+  }
+});
+
+test('TSV import preserves ratings and favorites for the author', async () => {
+  const container = createContainer();
+  container.rebind(Component.Logger).toConstantValue({info() {}, error() {}});
+  const uri = new URL(process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017');
+  uri.pathname = `/six-cities-import-test-${Date.now()}`;
+  const directory = await mkdtemp(join(tmpdir(), 'six-cities-import-'));
+  const file = join(directory, 'offers.tsv');
+  const samples = readFileSync('mocks/offers.tsv', 'utf8').trim().split('\n').map(parseOffer);
+  try {
+    const importer = container.get(Component.OfferImporter);
+    const env = {...process.env, DB_HOST: uri.hostname.replace(/^\[|\]$/g, ''),
+      DB_PORT: uri.port || '27017', DB_NAME: uri.pathname.slice(1)};
+    for (const key of ['PORT', 'SALT', 'UPLOAD_DIRECTORY']) { delete env[key]; }
+    const result = await promisify(execFile)(process.execPath,
+      [resolve('dist/cli-main.js'), '--import', resolve('mocks/offers.tsv')], {cwd: directory, env});
+    assert.match(result.stdout, new RegExp(`Импортировано предложений: ${samples.length}`));
+    await mongoose.connect(uri.toString());
+    for (const sample of samples) {
+      const saved = await OfferModel.findOne({title: sample.title});
+      assert.equal(saved.rating, sample.rating);
+      assert.equal(saved.commentCount, 0);
+      assert.equal(Boolean(await FavoriteModel.exists({user: saved.author, offer: saved._id})), sample.isFavorite);
+    }
+    await mongoose.disconnect();
+    await writeFile(file, serializeOffer(samples[0]).replace('Paris', 'London'));
+    await assert.rejects(importer.import(file, uri.toString()), /TSV/);
+    assert.equal(mongoose.connection.readyState, 0);
+    await mongoose.connect(uri.toString());
+    assert.equal(await OfferModel.countDocuments(), samples.length);
+  } finally {
+    if (mongoose.connection.readyState === 0) { await mongoose.connect(uri.toString()); }
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+    await rm(directory, {recursive: true, force: true});
   }
 });

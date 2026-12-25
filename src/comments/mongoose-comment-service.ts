@@ -40,7 +40,7 @@ export class MongooseCommentService implements CommentService {
       commentCount: count,
       ratingSum: sum,
       rating: {$round: [{$divide: [sum, count]}, 1]}
-    }}]);
+    }}], {updatePipeline: true});
 
     if (result.matchedCount === 0) {
       await comment.deleteOne();
